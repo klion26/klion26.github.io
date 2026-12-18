@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>c6 · 四级裁剪（文件结构图）</title>
+<style>
+  :root { color-scheme: light dark; --bg:#fff; --fg:#1b1b1b; --muted:#6b7280; --line:#d4d4d8; --soft:#f4f4f5; --box:#fafafa;
+          --l1:#b45309; --l2:#7c3aed; --l3:#0e7490; --l4:#be185d; --ok:#0a7d34; --no:#b91c1c; --part:#a16207; --c:var(--fg); }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16181d; --fg:#e9e9ea; --muted:#9aa0aa; --line:#3a3f4b; --soft:#1f232b; --box:#1b1e25;
+          --l1:#f59e0b; --l2:#a78bfa; --l3:#22d3ee; --l4:#f472b6; --ok:#4ade80; --no:#f87171; --part:#facc15; } }
+  * { box-sizing:border-box; }
+  body { margin:0 auto; padding:24px 16px 48px; max-width:1060px; background:var(--bg); color:var(--fg);
+         font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif; }
+  h1 { font-size:21px; margin:0 0 4px; } h2 { font-size:17px; margin:30px 0 10px; }
+  .sub { color:var(--muted); font-size:14px; }
+  code { font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--soft); padding:1px 4px; border-radius:4px; }
+
+  /* ---- 控制条 ---- */
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0 10px; }
+  .bar button { font:inherit; font-size:14px; padding:6px 12px; border-radius:9px; border:1px solid var(--line);
+                border-left:4px solid var(--bc,var(--line)); background:var(--bg); color:var(--fg); cursor:pointer; }
+  .bar button[aria-pressed="true"] { box-shadow:inset 0 0 0 2px var(--bc,var(--fg)); font-weight:600; }
+  .panel { border:1px solid var(--line); border-left:4px solid var(--c); border-radius:10px; padding:10px 14px; font-size:14px; min-height:92px; }
+  .panel dl { display:grid; grid-template-columns:88px 1fr; gap:2px 10px; margin:0; }
+  .panel dt { color:var(--muted); } .panel dd { margin:0; }
+
+  /* ---- 结构图 ---- */
+  svg { width:100%; height:auto; display:block; margin-top:12px; }
+  svg text { fill:var(--fg); font-size:12.5px; }
+  svg text.m { fill:var(--muted); font-size:11.5px; }
+  svg text.t { font-weight:600; font-size:13px; }
+  svg text.x { font-weight:700; font-size:13px; fill:var(--no); }
+  svg .b { fill:var(--box); stroke:currentColor; stroke-opacity:.35; }
+  svg .r { fill:none; stroke:currentColor; stroke-opacity:.45; stroke-dasharray:4 3; }
+  svg .pg { fill:currentColor; fill-opacity:.07; stroke:currentColor; stroke-opacity:.4; }
+  svg .cell { fill:currentColor; fill-opacity:.05; stroke:currentColor; stroke-opacity:.3; }
+  svg .reg-bloom { fill:var(--l2); fill-opacity:.07; stroke:var(--l2); stroke-opacity:.6; }
+  svg .reg-pi    { fill:var(--l3); fill-opacity:.07; stroke:var(--l3); stroke-opacity:.6; }
+  svg .reg-foot  { fill:var(--l1); fill-opacity:.06; stroke:var(--l1); stroke-opacity:.6; }
+  svg g.node { transition:opacity .2s; }
+  svg g.node.hl > rect:first-child { stroke:var(--c); stroke-opacity:1; stroke-width:2.4; fill:var(--c); fill-opacity:.18; }
+  svg g.node.keep > rect:first-child { stroke:var(--ok); stroke-opacity:1; stroke-width:2.2; fill:var(--ok); fill-opacity:.16; }
+  svg.focus g.node.dim { opacity:.22; }
+  svg path.link { fill:none; stroke:var(--c); stroke-width:1.6; opacity:.85; }
+  svg path.link.dash { stroke-dasharray:5 4; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-top:6px; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-2px; }
+
+  /* ---- 表格与场景 ---- */
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:13px; }
+  .tag { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .scen { border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .scen .q { font:15px ui-monospace,Menlo,monospace; margin:6px 0 2px; }
+  .nav { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .nav button { font:inherit; font-size:14px; padding:5px 12px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); cursor:pointer; }
+  .layers { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:12px; }
+  @media (max-width:700px) { .layers { grid-template-columns:repeat(2,1fr); } }
+  .lb { border:1px solid var(--line); border-left-width:4px; border-radius:10px; padding:8px 10px; cursor:pointer; user-select:none; }
+  .lb.picked { box-shadow:inset 0 0 0 2px var(--fg); }
+  .lb .k { font-size:12px; color:var(--muted); } .lb .v { font-weight:600; margin-top:2px; min-height:1.5em; }
+  .lb .why { font-size:13px; color:var(--muted); margin-top:4px; display:none; }
+  .revealed .lb .why { display:block; }
+  .ok { color:var(--ok); } .no { color:var(--no); } .part { color:var(--part); }
+  .hint { font-size:13px; color:var(--muted); margin-top:8px; }
+</style>
+</head>
+<body>
+<h1>c6 · 四级裁剪：在 Parquet 文件结构上看它们各自读什么、排除什么</h1>
+<div class="sub">arrow-rs @ a0230b165 · 点下面的按钮（或按 1–4，0 清除）切换层级，结构图上会高亮对应的元数据、连线和被排除的部分</div>
+
+<div class="bar" id="bar">
+  <button data-l="0" style="--bc:var(--fg)">0 · 只看结构</button>
+  <button data-l="1" style="--bc:var(--l1)">1 · RG 统计</button>
+  <button data-l="2" style="--bc:var(--l2)">2 · bloom filter</button>
+  <button data-l="3" style="--bc:var(--l3)">3 · page index</button>
+  <button data-l="4" style="--bc:var(--l4)">4 · RowFilter</button>
+</div>
+<div class="panel" id="panel"></div>
+
+<svg id="fig" viewBox="0 0 1000 660" role="img" aria-label="Parquet 文件结构：两个 row group、每个两列、每列多页；bloom filter、page index、footer"></svg>
+<div class="legend">
+  <span><i style="background:var(--c);opacity:.5"></i>当前层级读取 / 依据的元数据</span>
+  <span><i style="background:var(--ok);opacity:.5"></i>保留下来、需要读取的部分</span>
+  <span><i style="background:currentColor;opacity:.15"></i>被排除（变淡）</span>
+  <span>左栏 → 右栏 = 文件中的字节顺序</span>
+</div>
+
+<h2>四级对照表</h2>
+<table>
+  <thead><tr><th>级</th><th>存放位置</th><th>排除的最小单位</th><th>适用谓词 / 数据</th><th>代价</th><th>arrow-rs 入口</th></tr></thead>
+  <tbody>
+    <tr><td><span class="tag" style="background:var(--l1)"></span>① RG 统计</td>
+        <td>footer：每个 ColumnChunk 的 <code>statistics</code></td><td>row group</td>
+        <td>范围 / 等值；该列在 RG 之间<b>有序或聚集</b></td>
+        <td>几乎为零（footer 本来就要读）</td>
+        <td><code>StatisticsConverter::row_group_mins/maxes</code> → <code>with_row_groups</code></td></tr>
+    <tr><td><span class="tag" style="background:var(--l2)"></span>② bloom filter</td>
+        <td>chunk 之外，<b>每个 RG 的每一列一个</b>；footer 存 <code>bloom_filter_offset</code></td><td>row group（同一 RG 内各列行对齐）</td>
+        <td>只能 <code>=</code> / <code>IN</code>（哈希打散了顺序）；要查的值<b>不在很多 RG 里</b>（高基数或聚集）</td>
+        <td>每个 RG 的每一列 +1 次请求，外加位图大小（≈ ndv × 6.9 bit @fpp 5%）</td>
+        <td><code>Sbbf::check</code>（<code>bloom_filter/mod.rs:588</code>）</td></tr>
+    <tr><td><span class="tag" style="background:var(--l3)"></span>③ page index</td>
+        <td>数据与 footer 之间：ColumnIndex（每页 min/max/null）+ OffsetIndex（每页 offset、first_row_index）；footer 存两者的 offset</td><td>页 → 换算成行范围 RowSelection</td>
+        <td>范围 / 等值；该列在<b>页之间有序或聚集</b></td>
+        <td>+1 次元数据请求（所有列的 index 连续存放）+ 解析；不跳页时是纯开销</td>
+        <td><code>data_page_mins/maxes/row_counts</code> → <code>with_row_selection</code></td></tr>
+    <tr><td><span class="tag" style="background:var(--l4)"></span>④ RowFilter</td>
+        <td>不存东西，读的时候逐行计算</td><td>单行（并据此跳过其他列的页和解码）</td>
+        <td>任意谓词；命中越<b>集中</b>、其他列越大，越划算</td>
+        <td>谓词列要整列读完并解码；如果也在输出投影里，会<b>再解码一次</b></td>
+        <td><code>ArrowPredicate::evaluate</code>（<code>filter.rs:20</code>）→ <code>with_row_filter</code></td></tr>
+  </tbody>
+</table>
+<div class="hint">arrow-rs 只负责<b>加载</b> ColumnIndex；① ③ 的剪枝结果由调用方算好再传进来（<code>with_row_groups</code> / <code>with_row_selection</code>），DataFusion 这类引擎负责计算，c8 会讲。</div>
+
+<h2>场景预测：哪几级能起作用？</h2>
+<div class="scen" id="scen">
+  <div class="nav"><button id="prev">← 上一个</button><span id="idx" class="sub"></span><button id="next">下一个 →</button></div>
+  <div id="desc" class="sub" style="margin-top:6px"></div>
+  <div class="q" id="sql"></div>
+  <div class="layers" id="layers"></div>
+  <div class="nav" style="margin-top:12px"><button id="reveal"><b>揭晓</b></button><button id="reset">重来</button></div>
+  <div id="score" style="margin-top:8px;font-size:14px;min-height:1.4em"></div>
+  <div class="hint">在这一节里：点卡片或按 Q W E R 选择你认为能排除数据的级，Shift+Enter 揭晓，[ ] 切换场景。</div>
+</div>
+
+<script>
+/* ============ 1. 结构图 ============ */
+const NS = "http://www.w3.org/2000/svg";
+const fig = document.getElementById("fig");
+const box = {};                                      // id → {x,y,w,h}
+function el(tag, attrs, parent = fig) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  parent.appendChild(e); return e;
+}
+function node(id, x, y, w, h, cls, label, sub, top) {  // 可高亮的方块；top=true 时标签放在顶部（容器）
+  const g = el("g", { class: "node", id });
+  el("rect", { x, y, width: w, height: h, rx: 5, class: cls }, g);
+  if (label) el("text", { x: x + (top ? 8 : 6), y: y + (top || sub ? 16 : h / 2 + 4.5), class: top === "t" ? "t" : "" }, g).textContent = label;
+  if (sub) el("text", { x: x + 6, y: y + 29, class: "m" }, g).textContent = sub;
+  box[id] = { x, y, w, h }; return g;
+}
+function title(x, y, s, cls = "t") { el("text", { x, y, class: cls }).textContent = s; }
+
+/* ---- 左栏：PAR1 + 两个 RG ---- */
+node("magic0", 20, 14, 470, 22, "b", "PAR1（4 B magic）");
+const RG = [{ id: "rg0", y: 46, rows: [0, 5000], ts: [0, 4999] }, { id: "rg1", y: 314, rows: [5000, 10000], ts: [5000, 9999] }];
+const TS_PAGES = 5, PL_BOUNDS = [0, 1800, 3600, 5000];   // payload 的页边界与 ts 不同
+RG.forEach((rg, r) => {
+  node(rg.id, 20, rg.y, 470, 244, "b", `Row Group ${r}  ·  行 [${rg.rows[0]}, ${rg.rows[1]})`, null, "t");
+  // ts chunk
+  node(`${rg.id}-ts`, 32, rg.y + 30, 446, 96, "b", "ColumnChunk  ts（Int64，有序；谓词列）", null, true);
+  for (let p = 0; p < TS_PAGES; p++) {
+    const w = 82, x = 40 + p * (w + 4.5), lo = p * 1000;
+    node(`${rg.id}-ts-p${p}`, x, rg.y + 58, w, 58, "pg", `page ${p}`, `行 ${rg.rows[0] + lo}…`);
+  }
+  // payload chunk
+  node(`${rg.id}-pl`, 32, rg.y + 136, 446, 98, "b", "ColumnChunk  payload（Utf8，大列）", null, true);
+  const span = 430;
+  PL_BOUNDS.slice(0, -1).forEach((lo, p) => {
+    const hi = PL_BOUNDS[p + 1], x = 40 + span * lo / 5000, w = span * (hi - lo) / 5000 - 4;
+    node(`${rg.id}-pl-p${p}`, x, rg.y + 164, w, 60, "pg", `page ${p}`, `行 [${rg.rows[0] + lo}, ${rg.rows[0] + hi})`);
+  });
+});
+title(22, 578, "同一 RG 内各列的行一一对齐；", "m");
+title(22, 594, "但每列的页边界各不相同（ts 每 1000 行一页，payload 每 1800 行一页）", "m");
+
+/* ---- 右栏：bloom 区 ---- */
+node("reg-bloom", 520, 14, 460, 74, "reg-bloom");
+title(530, 31, "Bloom filters  —  每个 RG 的每一列一个");
+[["rg0", "ts"], ["rg0", "pl"], ["rg1", "ts"], ["rg1", "pl"]].forEach(([rg, c], i) =>
+  node(`bf-${rg}-${c}`, 530 + i * 112, 40, 104, 38, "cell", `${rg.toUpperCase()} · ${c === "pl" ? "payload" : "ts"}`));
+
+/* ---- 右栏：page index 区 ---- */
+node("reg-pi", 520, 98, 460, 220, "reg-pi");
+title(530, 115, "Page Index  =  ColumnIndex + OffsetIndex（所有列连续存放）");
+node("ci", 528, 122, 444, 88, "b"); title(536, 138, "ColumnIndex：每页 min / max / null_count");
+for (let p = 0; p < TS_PAGES; p++)
+  node(`ci-rg0-ts-p${p}`, 536 + p * 87, 146, 82, 26, "cell", `${p * 1000}–${p * 1000 + 999}`);
+title(536, 190, "↑ RG0·ts 的 5 页；RG1·ts、各 RG 的 payload 同理（略）", "m");
+node("oi", 528, 216, 444, 96, "b"); title(536, 232, "OffsetIndex：每页 offset / size / first_row_index");
+for (let p = 0; p < TS_PAGES; p++)
+  node(`oi-rg0-ts-p${p}`, 536 + p * 87, 240, 82, 24, "cell", `ts p${p}: ${p * 1000}`);
+PL_BOUNDS.slice(0, -1).forEach((lo, p) =>
+  node(`oi-rg0-pl-p${p}`, 536 + p * 145, 270, 140, 24, "cell", `payload p${p}: ${lo}`));
+title(536, 307, "first_row_index：两列的页从哪一行开始（各不相同）", "m");
+
+/* ---- 右栏：footer ---- */
+node("reg-foot", 520, 328, 460, 280, "reg-foot");
+title(530, 345, "Footer · FileMetaData（thrift，每次打开文件都要读）");
+node("f-schema", 528, 352, 444, 22, "b", "schema · num_rows · row_groups[ ]（每个 ColumnChunk 存统计和各 offset）");
+RG.forEach((rg, r) => {
+  const y0 = 380 + r * 112;
+  node(`f-${rg.id}`, 528, y0, 444, 106, "b", `RowGroup[${r}]   num_rows = 5000`, null, true);
+  [["ts", `ts: ${rg.ts[0]} … ${rg.ts[1]}`], ["pl", "payload: … "]].forEach(([c, st], k) => {
+    const y = y0 + 22 + k * 41, name = c === "pl" ? "payload" : "ts";
+    el("text", { x: 536, y: y + 11, class: "m" }).textContent = `ColumnChunk ${name}`;
+    node(`f-${rg.id}-${c}-stats`, 536, y + 16, 160, 22, "cell", st);
+    node(`f-${rg.id}-${c}-bf`, 700, y + 16, 78, 22, "cell", "bloom_off");
+    node(`f-${rg.id}-${c}-ci`, 782, y + 16, 92, 22, "cell", "col_idx_off");
+    node(`f-${rg.id}-${c}-oi`, 878, y + 16, 90, 22, "cell", "off_idx_off");
+  });
+});
+node("tail", 520, 616, 460, 22, "b", "footer 长度（4 B，小端）+ PAR1");
+
+/* ---- 连线层 ---- */
+const links = el("g", { id: "links" });
+function anchor(id, side) {
+  const b = box[id];
+  return side === "l" ? [b.x, b.y + b.h / 2] : side === "r" ? [b.x + b.w, b.y + b.h / 2]
+       : side === "t" ? [b.x + b.w / 2, b.y] : [b.x + b.w / 2, b.y + b.h];
+}
+function link(a, as, b, bs, dash) {
+  const [x1, y1] = anchor(a, as), [x2, y2] = anchor(b, bs);
+  const bend = (as === "l" && bs === "r") ? Math.max(40, (x1 - x2) / 2) : 50;
+  const c1 = as === "l" ? [x1 - bend, y1] : as === "r" ? [x1 + bend, y1] : as === "t" ? [x1, y1 - bend] : [x1, y1 + bend];
+  const c2 = bs === "r" ? [x2 + bend, y2] : bs === "l" ? [x2 - bend, y2] : bs === "b" ? [x2, y2 + bend] : [x2, y2 - bend];
+  el("path", { d: `M${x1},${y1} C${c1} ${c2} ${x2},${y2}`, class: "link" + (dash ? " dash" : ""), "marker-end": "url(#arr)" }, links);
+}
+const defs = el("defs", {});
+const mk = el("marker", { id: "arr", viewBox: "0 0 8 8", refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+el("path", { d: "M0 0 L8 4 L0 8z", style: "fill:var(--c)" }, mk);
+function cut(id, s) {                                 // 在被排除的块上写 ✗
+  const b = box[id]; el("text", { x: b.x + b.w - 8, y: b.y + 18, class: "x", "text-anchor": "end" }, links).textContent = s;
+}
+function note(x, y, s) { el("text", { x, y, class: "t", style: "fill:var(--c)" }, links).textContent = s; }
+
+/* ============ 2. 四个层级的高亮规则 ============ */
+const ALL = Object.keys(box);
+const LAYERS = {
+  0: { c: "var(--fg)", info: {
+       "看什么": "左栏是数据区（2 个 RG × 2 列 × 多页），右栏依次是 bloom 区、page index 区、footer。读文件时先读末尾的 footer。",
+       "提示": "注意 ts 和 payload 的页边界不同；这正是 page index 需要换算成「行」的原因。" } },
+  1: { c: "var(--l1)", info: {
+       "示例查询": "WHERE ts BETWEEN 2500 AND 3200",
+       "读什么": "只读 footer 里每个 RG 的 ts.statistics（footer 本来就要读，没有额外 IO）",
+       "结果": "RG1 的 ts ∈ [5000, 9999]，与 [2500, 3200] 不相交 → 整个 RG1 被排除（两列都不读）",
+       "代价": "≈ 0 · 前提：ts 在 RG 之间有序或聚集",
+       "arrow-rs": "StatisticsConverter::row_group_mins/maxes → with_row_groups([0])" },
+       hl: ["f-rg0-ts-stats", "f-rg1-ts-stats"], keep: ["rg0"], dim: ["rg1"],
+       draw() { link("f-rg0-ts-stats", "l", "rg0", "r"); link("f-rg1-ts-stats", "l", "rg1", "r", true); cut("rg1", "✗ 整个 RG 排除"); } },
+  2: { c: "var(--l2)", info: {
+       "示例查询": "WHERE payload = 'abc…'（等值；payload 高基数、乱序 → min/max 无效）",
+       "读什么": "footer 里的 bloom_filter_offset → 每个 RG 的 payload 各读一个 bloom（2 次额外请求）",
+       "结果": "bloom(RG1, payload) 回答「一定不在」→ 该 RG 没有任何命中行 → 整个 RG1 被排除；bloom(RG0) 回答「可能在」→ 保留",
+       "代价": "每个 RG 的每一列 +1 次请求；只能判断 = / IN",
+       "arrow-rs": "Sbbf::check（bloom_filter/mod.rs:588）" },
+       hl: ["f-rg0-pl-bf", "f-rg1-pl-bf", "bf-rg0-pl", "bf-rg1-pl"], keep: ["rg0"], dim: ["rg1", "bf-rg0-ts", "bf-rg1-ts"],
+       draw() { link("f-rg0-pl-bf", "t", "bf-rg0-pl", "b"); link("f-rg1-pl-bf", "t", "bf-rg1-pl", "b");
+                link("bf-rg1-pl", "l", "rg1", "r", true); link("bf-rg0-pl", "l", "rg0", "r");
+                cut("rg1", "✗ 一定不在 → 排除"); } },
+  3: { c: "var(--l3)", info: {
+       "示例查询": "WHERE ts BETWEEN 2500 AND 3200（在 ① 留下的 RG0 内部继续裁剪）",
+       "读什么": "footer 里的 col_idx_off / off_idx_off → 读 page index（+1 次元数据请求）",
+       "结果": "ColumnIndex：只有 ts p2 [2000,2999]、p3 [3000,3999] 可能命中 → 用 ts 的 first_row_index 换算成 RowSelection = 行 [2000, 4000) → 再用 payload 自己的 OffsetIndex 找到覆盖这些行的页：payload p1 [1800,3600)、p2 [3600,5000)",
+       "代价": "额外一次元数据 IO；选中的页要整页读入（payload 读了 3200 行，只用 2000 行）",
+       "arrow-rs": "data_page_mins/maxes/row_counts → RowSelection → with_row_selection" },
+       hl: ["f-rg0-ts-ci", "f-rg0-ts-oi", "f-rg0-pl-oi", "ci-rg0-ts-p2", "ci-rg0-ts-p3", "oi-rg0-ts-p2", "oi-rg0-ts-p3", "oi-rg0-pl-p1", "oi-rg0-pl-p2"],
+       keep: ["rg0-ts-p2", "rg0-ts-p3", "rg0-pl-p1", "rg0-pl-p2"],
+       dim: ["rg1", "rg0-ts-p0", "rg0-ts-p1", "rg0-ts-p4", "rg0-pl-p0", "ci-rg0-ts-p0", "ci-rg0-ts-p1", "ci-rg0-ts-p4", "oi-rg0-ts-p0", "oi-rg0-ts-p1", "oi-rg0-ts-p4", "oi-rg0-pl-p0"],
+       draw() { link("f-rg0-ts-ci", "t", "ci", "b"); link("f-rg0-ts-oi", "t", "oi", "b", true);
+                link("ci-rg0-ts-p2", "l", "rg0-ts-p2", "r"); link("ci-rg0-ts-p3", "l", "rg0-ts-p3", "r");
+                link("oi-rg0-pl-p1", "l", "rg0-pl-p1", "r"); link("oi-rg0-pl-p2", "l", "rg0-pl-p2", "r");
+                note(24, 306, "RowSelection = [skip 2000, select 2000, skip 1000]");
+                cut("rg0-ts-p0", "✗"); cut("rg0-ts-p1", "✗"); cut("rg0-ts-p4", "✗"); cut("rg0-pl-p0", "✗"); } },
+  4: { c: "var(--l4)", info: {
+       "示例查询": "同上，在 ③ 选出的行上逐行精确过滤",
+       "读什么": "第 1 步：只解码谓词列 ts 的 p2、p3 → evaluate → BooleanArray（2000 行中 701 行为 true）；第 2 步：BooleanArray 细化成新的 RowSelection → 只为命中行解码 payload",
+       "结果": "2000 行 → 701 行；payload 只为 701 行构建 Arrow buffer。命中集中时，没有命中行的页还能整页跳过（c6-C：42 MB → 2 MB）",
+       "代价": "谓词列先整段解码；如果 ts 也在输出投影里，会被再解码一次（filter.rs 注释：decoded again）",
+       "arrow-rs": "ArrowPredicate { projection: {ts}, evaluate } → RowFilter → with_row_filter" },
+       hl: ["rg0-ts-p2", "rg0-ts-p3"], keep: ["rg0-pl-p1", "rg0-pl-p2"],
+       dim: ["rg1", "rg0-ts-p0", "rg0-ts-p1", "rg0-ts-p4", "rg0-pl-p0", "reg-bloom", "bf", "reg-pi", "ci", "oi", "reg-foot", "f"],
+       draw() { link("rg0-ts-p2", "b", "rg0-pl-p1", "t"); link("rg0-ts-p3", "b", "rg0-pl-p2", "t");
+                note(24, 306, "① 解码 ts → BooleanArray(701/2000)   ② 只为命中行解码 payload"); } }
+};
+
+/* ============ 3. 切换 ============ */
+const panel = document.getElementById("panel");
+const btns = [...document.querySelectorAll("#bar button")];
+function show(n) {
+  const L = LAYERS[n];
+  document.documentElement.style.setProperty("--c", L.c);
+  btns.forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.l === n)));
+  links.innerHTML = "";
+  ALL.forEach(id => document.getElementById(id).classList.remove("hl", "keep", "dim"));
+  fig.classList.toggle("focus", n !== 0);
+  (L.hl || []).forEach(id => document.getElementById(id).classList.add("hl"));
+  (L.keep || []).forEach(id => document.getElementById(id).classList.add("keep"));
+  (L.dim || []).forEach(d => ALL.filter(id => id === d || id.startsWith(d + "-"))
+    .forEach(id => document.getElementById(id).classList.add("dim")));
+  if (L.draw) L.draw();
+  panel.innerHTML = "<dl>" + Object.entries(L.info).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("") + "</dl>";
+}
+btns.forEach(b => b.onclick = () => show(+b.dataset.l));
+
+/* ============ 4. 场景预测 ============ */
+const LL = [{ k:"① RG 统计", c:"var(--l1)" }, { k:"② bloom", c:"var(--l2)" }, { k:"③ page index", c:"var(--l3)" }, { k:"④ RowFilter", c:"var(--l4)" }];
+const S = [
+  { d:"event_time 写入前已排序；10 个 RG；查最近 1 小时。", q:"WHERE event_time BETWEEN t AND t + 1h",
+    r:[["ok","每个 RG 的 [min,max] 是不相交的时间段，绝大多数 RG 直接排除"],["no","范围谓词：哈希不保留顺序，bloom 回答不了 BETWEEN"],
+       ["ok","有序列的每页 min/max 也不相交，可以再精确到页"],["ok","页粒度里仍有越界的行，需要逐行精确过滤"]] },
+  { d:"user_id 是随机字符串，每个 RG 约 100 万个不同值；只有 1 个 RG 含 u_123。", q:"WHERE user_id = 'u_123'",
+    r:[["no","乱序：每个 RG 的 min/max 都覆盖了几乎全部取值"],["ok","等值、每个值只出现在很少的 RG 里：9 个中约 8.55 个被排除"],
+       ["no","页之间同样乱序"],["ok","在幸存的 RG 里逐行筛出命中行"]] },
+  { d:"同一列 user_id（随机），改成范围查询。", q:"WHERE user_id > 'u_5'",
+    r:[["no","乱序，min/max 排除不了"],["no","范围谓词，bloom 用不上"],["no","乱序，页也排除不了"],
+       ["part","能精确过滤，但命中分散 → 其他列的 IO 基本省不下来"]] },
+  { d:"status 只有 ok/error；error 全部集中在一个 RG 的一页里（乱序但聚集）。", q:"WHERE status = 'error'",
+    r:[["part","其他 RG 的 min=max='ok' → 可以排除"],["part","能排除没有 error 的 RG，但 min/max 已经做到 → 有效但多余"],
+       ["ok","只含 ok 的页 min=max='ok' → 排除；需要的是「聚集」，不是「有序」"],["ok","命中集中 → 其他大列只读一页"]] },
+  { d:"全表聚合，没有 WHERE。", q:"SELECT SUM(amount) FROM t",
+    r:[["no","没有谓词"],["no","没有谓词；去读 bloom 就是纯额外请求"],["no","没有谓词；加载 page index 只多一次元数据 IO"],["no","没有谓词可以求值"]] }
+];
+let si = 0, picked = new Set(), shown = false;
+const $ = id => document.getElementById(id);
+const label = { ok:"✓ 能排除", no:"✗ 起不了作用", part:"△ 部分 / 视情况" };
+function renderS() {
+  const s = S[si]; shown = false; picked.clear();
+  $("idx").textContent = `场景 ${si + 1} / ${S.length}`; $("desc").textContent = s.d; $("sql").textContent = s.q;
+  $("scen").classList.remove("revealed"); $("score").textContent = ""; $("layers").innerHTML = "";
+  LL.forEach((l, j) => {
+    const d = document.createElement("div"); d.className = "lb"; d.style.borderLeftColor = l.c; d.tabIndex = 0;
+    d.innerHTML = `<div class="k">${"QWER"[j]} · ${l.k}</div><div class="v"></div><div class="why"></div>`;
+    d.onclick = () => pick(j); $("layers").appendChild(d);
+  });
+}
+function pick(j) { if (shown) return; picked.has(j) ? picked.delete(j) : picked.add(j);
+  [...$("layers").children].forEach((d, k) => d.classList.toggle("picked", picked.has(k))); }
+function reveal() {
+  if (shown) return; shown = true; let right = 0;
+  [...$("layers").children].forEach((d, j) => {
+    const [r, why] = S[si].r[j]; const v = d.querySelector(".v");
+    v.textContent = label[r]; v.className = "v " + r; d.querySelector(".why").textContent = why;
+    if ((r !== "no") === picked.has(j)) right++;
+  });
+  $("scen").classList.add("revealed");
+  $("score").textContent = `你的判断：4 级中对了 ${right} 级（△ 计为"能起作用"）。` + (right < 4 ? " 核对两个维度：排列（有序/聚集）和每个值出现在几个 RG 里。" : " 全对。");
+}
+$("prev").onclick = () => { si = (si + S.length - 1) % S.length; renderS(); };
+$("next").onclick = () => { si = (si + 1) % S.length; renderS(); };
+$("reveal").onclick = reveal; $("reset").onclick = renderS;
+
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k >= "0" && k <= "4") show(+k);
+  else if ("qwer".includes(k.toLowerCase()) && k.length === 1) pick("qwer".indexOf(k.toLowerCase()));
+  else if (k === "Enter" && e.shiftKey) reveal();
+  else if (k === "]") $("next").click();
+  else if (k === "[") $("prev").click();
+});
+show(0); renderS();
+</script>
+</body>
+</html>
